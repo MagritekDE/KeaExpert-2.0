@@ -1113,6 +1113,18 @@ procedure(readSpecPar, parList=null, guiCall=0, returnRaw=0, par=null)
 
    endtry
 
+
+   if(guiCall == 1 | guiCall == 3) # If called from this UI or raw list multiply frequencies by *2
+
+         frequencyCh1 = getlistvalue(lst,"frequencyCh1")
+         frequencyCh2 = getlistvalue(lst,"frequencyCh2")
+         lst = setlistvalue(lst,"frequencyCh1","$2*eval(frequencyCh1)$")
+         lst = setlistvalue(lst,"frequencyCh2","$2*eval(frequencyCh2)$")
+
+   endif
+
+
+
    # If called from this UI then update interface to show corrected setpoints
    if(guiCall == 1)   
       setctrlvalues(0,lst)
@@ -1354,6 +1366,9 @@ procedure(writeDSPPar)
    HWbin = :dec2bin(eval(HardwareCap))
 
    assignlist(lst)
+
+   frequencyCh1   = getlistvalue(lst,"frequencyCh1")
+   frequencyCh2 = getlistvalue(lst,"frequencyCh2")
    
 # Allocate space for the array which will be written to the DSP
    nrBlocks = 2
@@ -1385,6 +1400,13 @@ procedure(writeDSPPar)
          txt = default
       else
          txt = getpar(0,m,"text")
+      endif
+
+      if(name == "frequencyCh1")
+         txt = "$0.5*eval(frequencyCh1)$"
+      endif
+      if(name == "frequencyCh2")
+         txt = "$0.5*eval(frequencyCh2)$"
       endif
 
       if(type == "ascii16")
