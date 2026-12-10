@@ -1,0 +1,459 @@
+#####################################################################
+# Script to run CPMGFast for kinetics measurements
+# 1. Get baseline signal level for the initial number of steps
+# 2. Send the trigger and wait for the trigger to
+# 3. Get the amplitudes for the final number of steps
+#
+# Based on the CPMGFastTrig (Prospa)
+#
+# Last update
+#
+# 09.07.2026
+# - Release version
+#
+# Authors: Craig Eccles, Bulat Gizatullin
+#####################################################################
+
+procedure(KineticsPG, parameters=null) 
+ 
+   macroLocation = getmacropath()
+#   pr macroLocation #debug
+   cd(macroLocation) # set up macrolocation if selected externally
+
+
+   if(iskeypressed("shift"))
+      EditorWin()
+      cd(getmacropath())
+      ed(getmacroname())
+   else
+
+ #  pr getcwd() #debug
+
+
+   probeHeadFile = "ProbeHeadFile_test.par"
+
+      specPar = gData->specParameters
+      if(specPar == null)
+         return(null)
+      endif
+
+      commonPar = gData->commonPar
+      if(commonPar == null)
+         return(null)
+      endif
+
+   #  assignlist(specPar)
+      assignlist(commonPar)
+
+   if(isfile(probeHeadFile))
+   #   pr "file"
+      macroDir  = getmacropath()
+   #   pr macroDir
+      bak = getcwd()
+      cd(macroDir)
+      probeHeadPar = load(probeHeadFile)
+   #   pr probeHeadPar
+      cd(bak)
+
+      echoTime0       = eval(getlistvalue(probeHeadPar,"echoTime0"))
+      gradient        = eval(getlistvalue(probeHeadPar,"gradient"))
+      rxPhase         = eval(getlistvalue(probeHeadPar,"rxPhase"))
+      echoShift       = eval(getlistvalue(probeHeadPar,"echoShift"))
+
+      90AmplitudeCh1  = eval(getlistvalue(probeHeadPar,"90Amplitude"))
+      180AmplitudeCh1 = eval(getlistvalue(probeHeadPar,"180Amplitude"))
+      b1FreqCh1       = eval(getlistvalue(probeHeadPar,"b1Freq"))
+      pulseLengthCh1  = eval(getlistvalue(probeHeadPar,"pulseLength"))
+
+   else  # add some values for the interface
+
+      echoTime0    = 90
+      gradient     = 300
+      rxPhase      = 0
+      echoShift    = 0
+
+      90AmplitudeCh1 = -13
+      180AmplitudeCh1 = -7
+      b1FreqCh1 = 19.86
+      pulseLengthCh1 = 20
+
+   endif
+
+pr gradient #debug
+
+      defParameters = [    # list of default values for the interface if nothing is defined
+#                    "b1Freq     =   $frequencyCh1$",
+                    "b1Freq     =   $b1FreqCh1$",
+                    "pulseLength =  $pulseLengthCh1$",
+                    "echoTime    =   100",
+                    "echoShift   = 0",
+                    "nrPoints   =   16",
+                    "dwellTime      =   1",
+                    "nrEchoes   =   128",
+                    "nrExpIni   =   2",
+                    "nrExpFin   =   2",
+                    "repTime    =   400",
+                    "nrScans    =    8",
+                    "rxPhase =  0   ",
+                    "zAxis       = 1", 
+                    "yAxis       = 1", 
+                    "pressure    = 1",
+                    "nrGushes    = 1", 
+                    "flowRate    = 1",  
+                    "timeGushes  = 1",
+                    "volumePerGush = 1",
+                    "enTriggers = \"yes\""
+                  ]
+
+         if(parameters == null) # upload default list to the interface
+            parameters = defParameters
+         else                   # upload passed and default parameters 
+            parameters = mergelists(parameters, defParameters)
+         endif
+         gExpt->addExperiment(macroLocation,rmext(getmacroname()),parameters)
+   endif
+
+endproc()
+
+########################################################
+# Specifies the user interface 
+########################################################
+
+procedure(interface)
+
+   ctrlLayout = [
+                 "exptDiv",         "Adjustable parameteres",      "dv",   "",        "", #PLC storage - adjustable via HMI
+                 "nrExpFin",        "Number of fin. exp.",         "tb",   "float",   "",
+                 "repTime",         "Repetition time (ms)",        "tb",   "float",   "",
+
+                 "exptDiv",          "External parameteres",       "dv",   "",        "",   #PLC storage - adjustable via HMI - not related to Prospa
+                 "zAxis",            "Z axis (mm)",                "tb",   "float",   "",
+                 "yAxis",            "Y axis (mm)",                "tb",   "float",   "",
+                 "pressure",         "Pressure (PSI)",             "tb",   "float",   "",
+                 "nrGushes",         "Number of gushes",           "tb",   "float",   "",
+                 "flowRate",         "Flow rate (ml/s)",           "tb",   "float",   "",
+                 "timeGushes",       "Time between gushes (s)",    "tb",   "float",   "",
+                 "volumePerGush",       "Volume per gush (mL)",    "tb",   "float",   "",
+
+                 "exptDiv",         "Background parameteres",      "dv",   "",        "",#PLC storage - hidden in the background
+    #             "acqTime",          "Acquisition time (ms)",      "tb",   "float",   "",
+                 "b1Freq",           "B1 Frequency (MHz)",         "tb",   "float",   "",
+                 "pulseLength",      "Pulse length (us)",          "tb",   "float",   "",
+                 "echoShift",        "Echo shift (us)",            "tb",   "float",   "",
+                 "echoTime",         "Echo time (us)",             "tb",   "float",   "",
+                 "nrEchoes",         "Number of echoes",           "tb",   "float",   "",
+                 "nrPoints",         "Number of points",           "tb",   "float",   "",
+                 "dwellTime",        "Dwell time (us)",            "tb",   "float",   "",
+                 "rxPhase",          "Receiver phase",             "tb",   "float",   "",
+                 "nrScans",          "Number of scans",            "tb",   "float",   "",
+                 "nrExpIni",         "Number of init. exp.",       "tb",   "float",   "",
+                 "enTriggers",       "Enable Triggers",        "cb",   "string",  "no,yes"
+                 ]
+
+   plotLayout = ["pt3"]
+
+   procLayout =   null
+
+endproc(ctrlLayout, plotLayout, procLayout)
+
+########################################################
+# Get the name of a plot file given the region name
+# or return the whole list. 
+########################################################
+
+procedure(getPlotInfo, plotRegion)
+
+   info = ["pt1","cpmg.pt1",
+           "pt2","fit.pt1",
+           "pt3","kinetics.pt1"
+          ]
+
+   if(plotRegion == "all")
+      return(info)
+   endif
+
+   idx = getlistindex(info,plotRegion)
+   if(idx != -1)
+      return(info[idx+1])
+   endif
+
+endproc(null)
+
+###########################################################
+# This simpy defines the plot layout for each experiment 
+# and then runs it giving an experiment number as an
+# additional parameter so they appear in different subfolders
+###########################################################
+
+procedure(backdoor, parameters)
+
+   assignstruct(parameters)
+
+   (pt1,pt2,pt3) = InitPlot(["pt1","pt2";"pt3"])
+
+   cd(gData->curExpt->dataPath)  
+   acquKinetics = load("acqu.par")
+   save("acquKinetics.par",acquKinetics) # backup of acqu.par for Profiles
+
+
+   totTime = nrEchoes*echoTime
+   totPnts = nrEchoes
+   totalTime = ([0:1:totPnts-1]/totPnts)*totTime + echoTime
+   nrExp   = nrExpIni+nrExpFin
+   expArray        = [0:1:nrExp-1]
+
+# Allocate data for outputs
+   ampArray        = cmatrix(nrEchoes)
+   ampArray2D      = matrix(nrEchoes,nrExp+1)
+   trainAddition   = matrix(nrExp)
+   tauArray        = matrix(nrEchoes)
+   timeArray       = matrix(nrExp)
+   E0Array         = matrix(nrExp)
+   T2Array         = matrix(nrExp)
+   timeExp         = matrix(nrExp)
+
+   tauArray[~]     = totalTime[~]
+   ampArray2D[~,0] = tauArray
+
+#   if(wvUnits == "uV")
+   if(1)
+      vsc = 1000
+   else
+      vsc=1
+   endif
+
+   refSignal = 1.8
+
+   time(0)
+   UseDelays(start=0,end=1)
+# Multiple experiment loop for initial stage
+   for(nexp = 0 to nrExpIni-1)
+      tExp1 = time()
+
+
+
+
+      if(wvExpStatus == "running")  
+         r = RunExpt("CPMGFastPG",[
+                                 "b1FreqCh1     =   $b1Freq$",
+                                 "dwellTime      =   $dwellTime$",
+                                 "echoTime = $echoTime$",
+                                 "echoShift   = $echoShift$",
+                                 "nrPoints   =   $nrPoints$",
+                                 "nrEchoes = $nrEchoes$",
+                                 "nrScans = $nrScans$",
+                                 "repTime = $repTime$",
+                                 "pulseLengthCh1 =  $pulseLength$",
+                                 "rxPhase    =    $rxPhase$",
+
+                                 "saveData = \"false\""
+                                 ]
+                     )
+   
+#pr gExpt->checkStatus()
+#pr wvExpStatus
+
+
+         t3=time()
+         timeArray[nexp]=t3
+      
+         tExp2 = time()
+         timeExp[nexp] = tExp2 - tExp1
+   
+         if (r==0)
+            ampArray=0+i
+            trainAddition[nexp]=0 
+            ampArray2D[~,nexp+1]=0
+         else
+            ampArray=r->ty
+            trainAddition[nexp]=sum(real(ampArray)) 
+            ampArray2D[~,nexp+1]=real(ampArray[~])
+         endif
+   
+         # Plot amplitude array
+         pt3->plot(expArray,trainAddition)
+         pt3->trace(0)->symbolshape("opensquare")
+         pt3->trace(0)->symbolsize(3)
+         pt3->trace(0)->color([255,0,0])
+         pt3->title("text","Amplitude = $E0Array[nexp]$","size",12)
+         pt3->ylabel("text","Signal Amplitude","size",12)
+         pt3->xlabel("text","Experiments","size",12) 
+      endif
+
+
+
+   next(nexp)
+#pr gExpt->checkStatus()
+#pr wvExpStatus
+
+   if (enTriggers == "yes")
+      if(wvExpStatus == "running") 
+         r = RunExpt("oneTTLPulse",["d1=150000"]) # send the trigger to run the gush !!!Time increased to 150ms by P.Frey 03.09.2026
+      endif
+   
+      if(wvExpStatus == "running") 
+         r = RunExpt("WaitTriggerIn",["trigMode = \"rising\""]) # wait the trigger after gush to continue
+      endif
+
+   endif
+
+# Multiple experiment loop for final stage
+   for(nexp = 0 to nrExpFin-1)
+
+
+      tExp1 = time()
+
+      if(wvExpStatus == "running") 
+         r = RunExpt("CPMGFastPG",[
+                                 "b1FreqCh1     =   $b1Freq$",
+                                 "dwellTime      =   $dwellTime$",
+                                 "echoTime = $echoTime$",
+                                 "echoShift   = $echoShift$",
+                                 "nrPoints   =   $nrPoints$",
+                                 "nrEchoes = $nrEchoes$",
+                                 "nrScans = $nrScans$",
+                                 "repTime = $repTime$",
+                                 "pulseLengthCh1 =  $pulseLength$",
+                                 "rxPhase    =    $rxPhase$",
+
+                                 "saveData = \"false\""
+                                 ]
+                     )
+
+
+         t3=time()
+         timeArray[nexp+nrExpIni]=timeArray[nrExpIni-1]+t3
+   
+         tExp2 = time()
+         timeExp[nexp+nrExpIni] = tExp2 - tExp1
+   
+   
+         if (r==0)
+            ampArray=0+i
+            trainAddition[nexp+nrExpIni]=0 
+            ampArray2D[~,nexp+nrExpIni+1]=0
+         else
+            ampArray=r->ty
+            trainAddition[nexp+nrExpIni]=sum(real(ampArray)) 
+            ampArray2D[~,nexp+nrExpIni+1]=real(ampArray[~])
+         endif
+   
+         # Plot amplitude array
+         pt3->plot(expArray,trainAddition)
+         pt3->trace(0)->symbolshape("opensquare")
+         pt3->trace(0)->symbolsize(3)
+         pt3->trace(0)->color([255,0,0])
+         pt3->title("text","Amplitude = $E0Array[nexp]$","size",12)
+         pt3->ylabel("text","Signal Amplitude","size",12)
+         pt3->xlabel("text","Experiments","size",12) 
+
+      endif
+
+   next(nexp)
+
+#pr timeArray
+#pr timeExp
+
+   cd(gData->curExpt->dataPath)
+   acquCPMG = load("acqu.par")
+   acquCombined = acquKinetics + acquCPMG
+   save("acquCombined.par",acquCombined)
+   save("acqu.par",acquKinetics)
+   save("acquCPMG.par",acquCPMG)
+
+# Save the data
+   ucsFiles:savePlot(pt1,:getPlotInfo("pt1"),parameters,"simpleReport")
+   ucsFiles:savePlot(pt3,:getPlotInfo("pt3"),parameters,"simpleReport")    
+  # if(stats != null)
+   ucsFiles:savePlot(pt2,:getPlotInfo("pt2"),parameters,"simpleReport")
+  #    ucsFiles:saveToNotes(stats+result, guipar)
+ #  endif
+
+   trainAddition2=matrix(nrExp)
+   trainAddition2=real(trainAddition)
+
+   export1dpar("ab","ascii","xyrc","real","delimiter","tab")
+   export1d(timeArray,"timearray.dat") 
+   export1dpar("ab","ascii","xyrc","real","delimiter","tab")
+   export1d(trainAddition2,"trainAddition.dat")  
+
+#   # Save the data
+#   if(saveData == "true")
+#     :saveData(parameters,tauArray,ampArray*vsc/nrScans/refSignal,E0Array,T2Array,expArray,timeArray,trainAddition,nexp)
+#   endif
+
+endproc()
+
+########################################################
+# Return expected experiment duration in seconds. The
+# negative number here means it will take 5 seconds
+# to cover the bar but will repeat indefinitely since
+# we don't know how long the experiment will take.
+########################################################
+
+procedure(expectedDuration, guipar)
+
+endproc(-5)
+
+
+#######################################################
+# Save the accumulated time domain data.
+# Either pass the parameters to save or use
+# window variables of the same name.
+#######################################################
+
+procedure(saveData,guipar,tauArray,ampArray,E0Array,T2Array,expArray,timeArray,trainAddition,nexp)
+
+# Extract GUI parameters
+   assignlist(guipar)
+
+# Save data and plot in chosen folder
+   bak = getcwd()
+   cd(dataDirectory)
+   mkdir(expName)
+   cd(expName)
+   mkdir("$expNr$")
+   cd("$expNr$")
+  save("data.pt1")
+ #  save("data.emf","emf1d")
+
+   n = size(tauArray)
+   m = matrix(3,n)
+   m[0,~] = (tauArray/1000)'
+   m[1,~] = real(ampArray)'
+   m[2,~] = imag(ampArray)'
+
+# Save decay data as aschii file
+#ampArray2DTrans=trans(ampArray2D)
+ #  export2dpar("ab","ascii","xyrc","real","delimiter","tab")
+ #  export2d(m,"data$nexp+1$.dat")  
+  # export2d(ampArray2DTrans,"dataDecay2D.dat")
+ 
+#save Amplitude and T2 list
+   n = size(E0Array)
+   m = matrix(3,n)
+   m[0,~] = expArray'
+   m[1,~] = 1000*E0Array'
+   m[2,~] = T2Array'
+   
+# Save data as aschii file
+  # export2dpar("ab","ascii","xyrc","real","delimiter","tab")
+  # export2d(m,"dataAmpT2.dat")  
+   trainAddition2=matrix(nrExp)
+   trainAddition2=real(trainAddition)
+
+   export1dpar("ab","ascii","xyrc","real","delimiter","tab")
+   export1d(timeArray,"timearray.dat") 
+   export1dpar("ab","ascii","xyrc","real","delimiter","tab")
+   export1d(trainAddition2,"trainAddition.dat")  
+# Output information to the CLI
+  # pr "\n  data saved in:"
+  # pr "\n  $dataDirectory$\\$expName$\\$expNr$"
+
+# Restore cwd
+   cd(bak)
+#
+## Increment the experiment number
+#   keaNMR:incrementExperiment(incExpNr)
+
+endproc("saveData")

@@ -1,0 +1,503 @@
+#####################################################################
+# Script to run CPMGFast for Profile measurements
+# 1. Measure contrast and amplitude for 2D position matrix
+# 2. Send the trigger and wait for the trigger for the next measurements
+#
+# Based on the Profiles (Prospa)
+#
+# Last update
+#
+# 09.07.2026
+# - Release version
+#
+# Authors: Craig Eccles, Bulat Gizatullin
+#####################################################################
+
+procedure(profilesYZV2, parameters=null) 
+ 
+   macroLocation = getmacropath()
+   pr macroLocation #debug
+   cd(macroLocation) # set up macrolocation if selected externally
+
+   if(iskeypressed("shift"))
+      EditorWin()
+      cd(getmacropath())
+      ed(getmacroname())
+   else
+
+   pr getcwd() #debug
+
+   probeHeadFile = "ProbeHeadFile_test.par"
+
+      specPar = gData->specParameters
+      if(specPar == null)
+         return(null)
+      endif
+
+      commonPar = gData->commonPar
+      if(commonPar == null)
+         return(null)
+      endif
+
+   #  assignlist(specPar)
+      assignlist(commonPar)
+
+#   if (gData->useCommonPar == "yes")
+#      commPar = gData->commonPar
+#      assignlist(commPar)
+#
+## add some values for the interface
+#      echoTime0    = 90
+#      gradient     = 300
+#      rxPhase      = 0
+#      echoShift    = 0
+#
+#   elseif(isfile(probeHeadFile))
+   if(isfile(probeHeadFile))
+   #   pr "file"
+      macroDir  = getmacropath()
+   #   pr macroDir
+      bak = getcwd()
+      cd(macroDir)
+      probeHeadPar = load(probeHeadFile)
+   #   pr probeHeadPar
+      cd(bak)
+
+      echoTime0       = eval(getlistvalue(probeHeadPar,"echoTime0"))
+      gradient        = eval(getlistvalue(probeHeadPar,"gradient"))
+      rxPhase         = eval(getlistvalue(probeHeadPar,"rxPhase"))
+      echoShift       = eval(getlistvalue(probeHeadPar,"echoShift"))
+
+      90AmplitudeCh1  = eval(getlistvalue(probeHeadPar,"90Amplitude"))
+      180AmplitudeCh1 = eval(getlistvalue(probeHeadPar,"180Amplitude"))
+      b1FreqCh1       = eval(getlistvalue(probeHeadPar,"b1Freq"))
+      pulseLengthCh1  = eval(getlistvalue(probeHeadPar,"pulseLength"))
+
+   else  # add some values for the interface
+
+      echoTime0    = 90
+      gradient     = 300
+      rxPhase      = 0
+      echoShift    = 0
+
+      90AmplitudeCh1 = -13
+      180AmplitudeCh1 = -7
+      b1FreqCh1 = 19.86
+      pulseLengthCh1 = 20
+
+   endif
+
+pr gradient #debug
+
+         defParameters = [
+
+#  nrScans, nrEchoes, repTime, resolution,     zIni,      zStepSz,    zStepNr,     yIni,      yStepSz,    yStepNr,  expName
+
+######################## adjustable via HMI ##################
+                       "yIni = 1",
+                       "yStepSz = 40",
+                       "yStepNr = 2",     
+                       "zIni = 0.1",
+                       "zStepSz = 0.05", 
+                       "zStepNr = 4",   
+                       "pressure = 10",
+                        "nrScans = 8",
+                        "nrEchoes = 8",
+                        "repTime = 500",
+                        "resolution = 50",
+
+                       # expName is via interface
+
+                #       "stepOrder = \"unknown\"",
+
+######################## hidden in the background ##################
+
+                        "b1Freq = $b1FreqCh1$",
+                        "dwellTime = 0.5", 
+
+                        "echoShift = 0",
+                        "echoTime = 69.5",
+                        "echoTime0 = $echoTime0$",
+
+                        "nrEchoesCut = 20",
+                        "nrPnts = 8",
+
+                        "nrSteps = 20",
+                        "pulseLength = $pulseLengthCh1$",
+
+                        "rxPhase = $rxPhase$",
+                        "stepSize = -50",
+####################### Prospa Storage ##########################
+
+                        "90Amplitude = $90AmplitudeCh1$",
+                        "180Amplitude = $180AmplitudeCh1$",
+
+                        "bandwidth = \"111\"",
+
+                        "bestResol = 10",
+
+                        "enableContrast1 = \"yes\"",
+                        "enableContrast2 = \"no\"",
+                        "enableContrast3 = \"no\"",
+
+                        "parContrast3 = \"1,8\"",
+                        "parContrast2 = \"1,8\"",
+                        "parContrast1 = \"1,8\"",
+                        "enableW = \"no\"",
+                        "enLift = \"yes\"",
+
+                        "enTriggers = \"yes\"",
+
+                        "expDelay = \"222\"",
+
+                        "expNr = \"1\"",
+                        "finalDepth = 4600",
+
+                        "gradient = $gradient$",
+
+                        "initDepth = 1700",
+
+                        "maxDepth = 4600",
+
+                        "nrExp = \"1\"",
+                        "parAmpFin = \"13\"",
+
+                        "parAmpIni = \"2\"",
+
+                        "parContrast1 = \"1,8\"",
+                        "parContrast2 = \"1,8\"",
+                        "parContrast3 = \"1,8\"",
+
+                        "probeHead = \"$probeHeadFile$\"", # Add that file to the macro folder
+                        "refSignal = \"1\"",
+
+                        "refSignalCheck = \"no\"",
+                        "stepSize   = 10",
+                        "waitKey = \"no\"",
+                        "warnOverwrite = \"no\"",
+                        "test = \"test\""
+                     ]
+
+
+      if(parameters == null)# upload default list to the interface
+            parameters = defParameters
+      else # upload passed and default parameters 
+            parameters = mergelists(parameters, defParameters)
+      endif
+      gExpt->addExperiment(macroLocation,rmext(getmacroname()),parameters)
+   endif
+
+endproc()
+
+########################################################
+# Specifies the user interface 
+########################################################
+
+procedure(interface)
+
+
+   ctrlLayout = [
+
+                 "exptDiv",          "Adjustable parameteres 1",    "dv",   "",          "",  #PLC storage - adjustable via HMI
+                 "yIni",             "yIni (mm)",                 "tb",   "float",     "",
+                 "yStepNr",          "yStepNr",                   "tb",   "integer",   "",
+                 "yStepSz",          "yStepSz (mm)",              "tb",   "float",     "",
+                 "zIni",             "zIni (mm)",                 "tb",   "float",     "",
+                 "zStepNr",          "zStepNr",                   "tb",   "integer",   "",
+                 "zStepSz",          "zStepSz (mm)",              "tb",   "float",     "",
+
+                 "exptDiv",          "Adjustable parameteres 2",    "dv",   "",          "",  #Additional adjustable for admin
+                 "b1Freq",           "B1 frequency (MHz)",        "tb",   "float",     "",
+                 "pulseLength",      "Pulse length (us)",          "tb",   "float",   "",
+                 "90Amplitude",      "90 pulse amp. (dB)",          "tb",   "float",   "",
+                 "180Amplitude",      "180 pulse amp. (dB)",          "tb",   "float",   "",
+                 "resolution",       "Resolution (um)",           "tb",   "float",     "",
+                 "echoShift",        "Echo shift (us)",           "tb",   "float",     "",
+                 "rxPhase",          "Receiver phase",            "tb",   "float",     "",
+                 "repTime",          "Repetition time (ms)",      "tb",   "float",     "",
+
+                 "exptDiv",          "External parameteres",      "dv",   "",          "",   #PLC storage - adjustable via HMI - not related to Prospa
+                 "pressure",         "Pressure (PSI)",            "tb",   "float",     "",
+
+                 "exptDiv",          "Background parameteres",    "dv",   "",          "",#PLC storage - hidden in the background
+
+                 "dwellTime",        "Dwell Time (us)",           "tb",   "float",     "",
+
+                 "nrEchoes",         "Number of echoes",          "tb",   "integer",   "",
+
+                 "nrScans",          "Number of scans",           "tb",   "integer",   "",
+            #     "nrSteps",          "Number of steps",           "tb",   "integer",   "",
+            #     "stepSize",         "Step size (um)",            "tb",   "float",     "",
+                 "echoTime0",        "Echo time 0 (us)",          "tb",   "float",     "",
+           #      "echoTime",         "Echo time (us)",            "tb",   "float",     "",
+         #        "nrEchoesCut",      "Number of echoes Cut",      "tb",   "integer",   "",
+          #       "nrPnts",           "Number of points",          "tb",   "integer",   "",
+
+###################################
+                 "exptDiv",          "Old internal pars",      "dv",   "",       "",
+                 "gradient",         "Gradient",               "tb",   "float",   "",
+                 "probeHead",        "ProbeHead",              "tb",   "string",  "",
+                 "maxDepth",         "Max.depth (um)",         "tb",   "float",   "",
+
+
+
+                 "refSignal",        "Ref. signal",            "tb",   "float",   "",
+                 "parContrast1",     "Contrast 1",             "tb",   "string",  "",
+                 "parContrast2",     "Contrast 2",             "tb",   "string",  "",
+                 "parContrast3",     "Contrast 3",             "tb",   "string",   "",
+                 "parAmpIni",        "Amp. ini.",              "tb",   "float",   "",
+                 "parAmpFin",        "Amp. fin.",              "tb",   "float",   "",
+
+                 "initDepth",        "Initial depth (um)",     "tb",   "float",   "",
+                 "finalDepth",       "Final depth (um)",       "tb",   "float",   "",
+
+                 "nrExp",            "Number of exp.",         "tb",   "float",   "",
+                 "expDelay",         "Delay (s)",              "tb",   "float",   "",
+
+
+                 "enableContrast1",  "Enable contrast 1",      "cb",   "string",  "no,yes",
+                 "enableContrast2",  "Enable contrast 2",      "cb",   "string",  "no,yes",
+                 "enableContrast3",   "Enable contrast 3",      "cb",   "string",  "no,yes",
+                 "refSignalCheck",   "Normalization",          "cb",   "string",  "no,yes",
+                 "enableW",          "Weightning",             "cb",   "string",  "no,yes",
+                 "waitKey",          "Wait for keyinput",      "cb",   "string",  "no,yes",
+                 "enLift",           "Enable Lift",            "cb",   "string",  "no,yes",
+                 "enTriggers",       "Enable Triggers",        "cb",   "string",  "no,yes",
+                 "warnOverwrite",    "Warn overwrite",         "cb",   "string",  "no,yes"
+
+      ]
+
+
+
+   plotLayout = ["im1","im2"]
+
+   procLayout =   null
+
+endproc(ctrlLayout, plotLayout, procLayout)
+
+########################################################
+# Get the name of a plot file given the region name
+# or return the whole list. 
+########################################################
+
+procedure(getPlotInfo, plotRegion)
+
+   info = ["pt1","cpmg.pt1",
+           "pt2","fit.pt1",
+           "pt3","contrast1.pt1",
+           "im1","data2D.pt2",
+           "im2","contrast1matrix.pt2"]
+
+   if(plotRegion == "all")
+      return(info)
+   endif
+
+   idx = getlistindex(info,plotRegion)
+   if(idx != -1)
+      return(info[idx+1])
+   endif
+
+endproc(null)
+
+
+###########################################################
+# This simpy defines the plot layout for each experiment 
+# and then runs it giving an experiment number as an
+# additional parameter so they appear in different subfolders
+###########################################################
+
+procedure(backdoor, parameters)
+
+   assignstruct(parameters)
+
+   (pt1,pt2,pt3, im1, im2) = InitPlot(["pt1","pt2","pt3";"im1","im2"])
+
+   cd(gData->curExpt->dataPath)  
+   acquProfiles = load("acqu.par")
+   save("acquProfiles.par",acquProfiles) # backup of acqu.par for Profiles
+
+   zAxis = matrix(zStepNr)
+   yAxis = matrix(yStepNr)
+   tAxis = matrix(nrEchoes)
+
+   if zStepNr=1
+   zAxis=[zIni]
+   else
+      zAxis = linvec(zIni, zIni+zStepSz*(zStepNr-1), zStepNr)
+   endif
+   
+   if yStepNr=1
+         yAxis=[yIni]
+   else   
+         yAxis = linvec(yIni, yIni+yStepSz*(yStepNr-1), yStepNr)
+   endif
+
+#   if(pulseLength*nrEchoes/repTime>3)
+#      message("Error","RF duty cycle is too high, reduce nrEchoes or increase repTime","error") 
+#   #   return
+#   endif
+
+   time(0)
+   currenttime=0
+   #exptime           = matrix(nrExp)
+   contrast1matrix   = matrix(zStepNr,yStepNr)
+
+#### multiplot("1d",2,1)
+#### multiplot("2d",2,1)
+
+## Load probe head file   
+#   macroDir  = getmacropath()
+#   pr macroDir
+#   bak = getcwd()
+#   cd(macroDir)
+#   probeHeadPar = load(probeHead)
+#   pr probeHeadPar
+#   cd(bak)
+#
+## Get parameters from probe head file
+#   echoTime0    = eval(getlistvalue(probeHeadPar,"echoTime0"))
+#   gradient     = eval(getlistvalue(probeHeadPar,"gradient"))
+#   rxPhase      = eval(getlistvalue(probeHeadPar,"rxPhase"))
+#   echoShift    = eval(getlistvalue(probeHeadPar,"echoShift"))
+
+   # calculate echoTime and number of points to match resolution   
+   nrPnts   = round(1e6/(gradient*dwellTime*resolution))
+   echoTime = echoTime0 + round(dwellTime*nrPnts)-pulseLength
+
+
+   expParameters = [  
+                     "b1FreqCh1 = $b1Freq$",
+                     "rxPhase = $rxPhase$",
+                     "echoShift = $echoShift$",
+                     "nrPnts = $nrPnts$",
+                     "dwellTime = $dwellTime$",
+                     
+                     "90AmplitudeCh1 = $90Amplitude$",
+                     "180AmplitudeCh1 = $180Amplitude$", 
+                     "pulseLengthCh1 = $pulseLength$", 
+                     "echoTime = $echoTime$",
+                     "repTime = $repTime$",
+
+                     "nrEchoes = $nrEchoes$",
+
+                     "nrScans = $nrScans$",
+                     "phaseMethod = \"maxreal\"",
+                     "fitMode = \"manual\"",
+                     "fitType = \"exp\"",
+                     "saveData = \"yes\""
+                   ]
+
+   print("Running Experiments...\n")
+   meascounter=0  
+
+# Loops for 2D Profile measurement
+   for (y_steps = 0 to yStepNr-1)
+
+      data2D = matrix(nrEchoes, zStepNr)
+#      pr "Before CPMG \n"
+#      pr wvExpStatus
+   
+      for (z_steps = 0 to zStepNr-1)
+         if(wvExpStatus == "running")      
+            gPlot->usePlots = ["pt1","pt2"]
+   
+     #       print (y_steps,z_steps)
+            r = RunExpt("CPMGFastPG",expParameters)
+   
+            meascounter=meascounter+1
+            (tAxis,data1D) = pt1->getdata()
+            parContrast = parContrast1
+            echoTokens  = parse(parContrast, ",") # extract initial and final echoes according to contrast
+            echoIni= eval(echoTokens[0])
+            echoFin= eval(echoTokens[1])
+
+            contrast1matrix[z_steps,y_steps] = sum(submatrix(real(data1D),echoIni-1,echoFin-1))/(echoFin-echoIni+1) # apply contrast
+   
+            pt3->plot(zAxis,contrast1matrix[~,y_steps])
+   
+            data2D[~,z_steps] = real(data1D)
+            im1->image(data2D)
+            im1->showcmap("true")
+
+
+            im2->image(contrast1matrix)
+            im2->showcmap("true")
+
+
+         endif
+
+#         pr "Before oneTTL \n"
+#         pr wvExpStatus
+         if (enTriggers == "yes")
+            if(wvExpStatus == "running")   
+               r = RunExpt("oneTTLPulse",["d1=150000"]) # send the trigger to the lift!!!Time increased to 150ms by P.Frey 03.09.2026
+            endif
+   
+   #         pr "Before WaitTrigger and pause 3 s \n"
+   #pause(3)
+   #         pr wvExpStatus
+            if ((meascounter<zStepNr*yStepNr)&(wvExpStatus == "running")) 
+               r = RunExpt("WaitTriggerIn",["trigMode = \"rising\""]) # wait the trigger after th elift finished to continue
+               pause(1)
+            endif 
+   #         pr "After WaitTrigg and before next step z \n"
+         endif
+
+      next(z_steps)
+
+
+   
+
+      data2DWithAxes = matrix(nrEchoes+1, zStepNr+1)
+      data2DWithAxes = insert(data2DWithAxes, data2D, 1, 1)
+      data2DWithAxes = insert(data2DWithAxes, tAxis, 1, 0)
+      data2DWithAxes = insert(data2DWithAxes, zAxis', 0, 1)
+
+      export2dpar("ab","ascii","xyrc","real","delimiter","tab")
+      export2d(data2DWithAxes, "$expName$-decays-z-vs-t-at-y-$y_steps$.dat")
+
+   next(y_steps)
+
+   im1->autorange("false")
+   im1->imagerange(0,max(data2D))
+   im2->autorange("false")
+   im2->imagerange(0,max(contrast1matrix))
+
+   pr("Data are saved in following path:")
+   pr getcwd()
+   contrast1matrixWithAxes = matrix(zStepNr+1, yStepNr+1)
+   contrast1matrixWithAxes = insert(contrast1matrixWithAxes, contrast1matrix, 1, 1)
+   contrast1matrixWithAxes = insert(contrast1matrixWithAxes, zAxis, 1, 0)
+   contrast1matrixWithAxes = insert(contrast1matrixWithAxes, yAxis', 0, 1)
+   
+   export2dpar("ab","ascii","xyrc","real","delimiter","tab")
+   export2d(contrast1matrixWithAxes, "$expName$-contrast1-y-vs-z.dat")
+
+   cd(gData->curExpt->dataPath)
+   acquCPMG = load("acqu.par")
+   acquCombined = acquProfiles + acquCPMG
+   save("acquCombined.par",acquCombined)
+   save("acqu.par",acquProfiles)
+   save("acquCPMG.par",acquCPMG)
+
+# Save the data
+   ucsFiles:savePlot(pt1,:getPlotInfo("pt1"),parameters,"noReport")
+   ucsFiles:savePlot(pt2,:getPlotInfo("pt2"),parameters,"noReport")
+   ucsFiles:savePlot(pt3,:getPlotInfo("pt3"),parameters,"noReport")
+   ucsFiles:saveImage(im1,:getPlotInfo("im1"),parameters,"noReport")
+   ucsFiles:saveImage(im2,:getPlotInfo("im2"),parameters,"noReport")
+
+endproc()
+
+
+########################################################
+# Return expected experiment duration in seconds. The
+# negative number here means it will take 5 seconds
+# to cover the bar but will repeat indefinitely since
+# we don't know how long the experiment will take.
+########################################################
+
+procedure(expectedDuration, guipar)
+
+
+endproc(-5)
