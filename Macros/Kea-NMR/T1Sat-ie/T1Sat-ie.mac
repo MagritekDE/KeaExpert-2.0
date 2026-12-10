@@ -173,6 +173,8 @@ procedure(execpp,guipar,ppList,pcList,pcIndex,varIndex)
    astep  = (amax-amin)/(nrPntsT1-1)
    t1Axis = matrix(nrPntsT1)
 
+   pc = 1 # Initialise phase correction
+
    for(m = 0 to nrPntsT1-1)
     # Linear time increment
       if(index == "lin")
@@ -205,13 +207,23 @@ procedure(execpp,guipar,ppList,pcList,pcIndex,varIndex)
 
 # First time we put the ieTime at the start
    tEndPS = time()
-#
-#  # Loop over the t1-axis values to form a 2D data set
-#   for(m = nrPntsT1-1 to 0 step -1)
-  # Loop over the t1-axis values to form a 2D data set
-   for(m = 0 to nrPntsT1-1)
+
+
+   if(autoPhase == "yes")
+      startStep = -1
+   else
+      startStep = 0  
+   endif
+
+   for(m = startStep to nrPntsT1-1)
       
-      w1 = t1Axis[m]  
+      if (m == -1) # Get dummy scan/long time scan
+         w1 = round(t1Axis[nrPntsT1-1])
+         tm = t1Axis[nrPntsT1-1]
+      else # Normal experiment
+         w1 = t1Axis[m]  
+         tm = t1Axis[m]
+      endif 
 
       ppList = ucsRun:setPPLongDelay(ppList,varIndex[0],1000*w1)
    
@@ -251,12 +263,31 @@ procedure(execpp,guipar,ppList,pcList,pcIndex,varIndex)
        # Accumlate the data
          sumData = ucsRun:accumulate(accumulate,pAcq,sumData,data)
 
+         if(m == -1) # Phasing
+            if((autoPhase == "yes")&(((scan+1) % size(pcList) == 0)))
+               ph = ucsRun:autoPhase(sumData,"maxreal")
+         #      ph = ucsRun:autoPhaseFreq(sumData)
+               ph = ph*pi/180
+               pc = exp(i*ph)
+#pr "here pc\*n"
+            else
+               pc = 1
+            endif
+   
+         endif
+
        # Process the data
-#        if(showFreqDomain=="yes")
+
          (sumData,spectrum) = ucsRun:transformData(sumData,fAxis,guipar,"echo")
-#        endif
-        titleTxt = "EchoSum: $scan+1$/$nrScans$"
-        ucsPlot:graphTimeAndFreq(prt,prf,tAxis,sumData/refSignal,fAxis,spectrum/refSignal,scan,guipar,titleTxt)
+
+       # Graph the data
+         if(m == -1)
+            titleTxt = "Phasing scan : Delay = $tm,2.2f$ ms"
+         else
+            titleTxt = "Echo sum : Delay = $tm,2.2f$ ms"
+         endif
+
+        ucsPlot:graphTimeAndFreq(prt,prf,tAxis,pc*sumData/refSignal,fAxis,pc*spectrum/refSignal,scan,guipar,titleTxt)
      
        # Check if complete button pressed
          if(check == "finish")
@@ -265,24 +296,55 @@ procedure(execpp,guipar,ppList,pcList,pcIndex,varIndex)
        
       next(scan)
 
-      ampAxis[m] = sum(real(sumData))/(nrPnts*refSignal)
-      error[m]  = 0
 
-#      :graphBuildUp(t1Axis,ampAxis,prn,m,nrScans,guipar)      
-#  
-  # Plot the integrals
+      if(m == -1) # Get maximum echo amplitude and update phase
+#         if(autoPhase == "yes")
+#            ph = ucsRun:autoPhase(sumData,"maxreal")
+#
+#              ph = ph*pi/180
+#
+#       pc = exp(i*ph/180*pi)
+#
+#         else
+#            pc = 1
+#         endif
+#
+#         maxEcho = sumData
 
-      (resultOut,r) = ucsPlot:fitAndGraph(prn,t1Axis,ampAxis,m+1,"T1SRoffset",error,
-                         "Recovery delay (ms)","Average echo amplitude",
-                         "T_(1) attenuation data",
-                         "T_(1) = RESULT ms",guipar)
+      elseif(m >= 0)  
+   
+   
 
+       #  ampAxis[m] = sum(real(sumData))/(nrPnts*refSignal)
+         ampAxis[m]  = sum(real(pc*(sumData))/nrScans)/nrPnts
+         error[m]  = 0
+   
+   #      :graphBuildUp(t1Axis,ampAxis,prn,m,nrScans,guipar)      
+     # Plot the integrals
+   
+         (resultOut,r) = ucsPlot:fitAndGraph(prn,t1Axis,ampAxis,m+1,"T1SRoffset",error,
+                            "Recovery delay (ms)","Average echo amplitude",
+                            "T_(1) attenuation data",
+                            "T_(1) = RESULT ms",guipar)
+
+      endif  
     # Check if complete button pressed
       if(check == "finish")
          exitfor()
       endif
 
    next(m)
+
+   if(autoPhase == "yes")
+      try
+         n = findobj(0,"name","rxPhase")
+         phOld = getpar(0,n,"value")
+         phNew = ((ph*180/pi)+phOld)%360
+         setpar(0,n,"text",phNew)
+      catch
+      endtry
+   endif
+
 
 # Save the statistics
    if isvar("resultOut")
@@ -295,7 +357,7 @@ procedure(execpp,guipar,ppList,pcList,pcIndex,varIndex)
 # Save the data
    ucsFiles:savePlot(prt,:getPlotInfo("pt1"),guipar,"noReport")
    ucsFiles:savePlot(prf,:getPlotInfo("pt2"),guipar,"noReport")
-   ucsFiles:savePlot(prn,:getPlotInfo("pt3"),guipar,"noReport")
+   ucsFiles:savePlot(prn,:getPlotInfo("pt3"),guipar,"simpleReport")
 
 
 # Pack the data into a structure  
@@ -478,7 +540,13 @@ procedure(T1SatFitOffset,t,data,prn,nrScans,guipar)
       result = errorstr(T1,T1err,1)
       pr "\n\n   T1 = $result$ ms\n"  
    catch
-      result = ""
+      fit = null
+      E0 = 0
+      T1 = 0
+      E0err = 0
+      T1err = 0
+      stats = "error, no fit results\n"
+      result = "error, no fit results\n"
    endtry
 
    if(result != "")
@@ -511,6 +579,22 @@ procedure(T1SatFitOffset,t,data,prn,nrScans,guipar)
       
       prn->hold("off")
       prn->draw("true")
+
+   # Save some statistics
+      printtostring()
+      pr("\n   Scans: $nrScans$\n")
+      pr("\n   T1: $T1$\n")
+      pr("\n   T1 Error: $T1err$\n")
+      pr("\n   E0: $E0$\n")
+      pr("\n   E0 Error: $E0err$\n")
+
+   #   pr("      Fit residuals sd = $sd(fZero-fit)$\n")
+    #  pr("      Data noise sd = $sd(imag(yRed))$\n")
+    #  pr("      Data SNR = $:getSNR(yRed)$\n")
+      
+      stats = closeprint()
+      print("$stats$")
+   #   print("$result$\n")
    endif 
 
 endproc(fit,E0,T1,E0err,T1err)

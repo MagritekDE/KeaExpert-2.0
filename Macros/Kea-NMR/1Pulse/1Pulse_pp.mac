@@ -22,7 +22,13 @@ procedure(pulse_program,dir,mode,pars)
                "repTime",         "Repetition time (ms)",    "tb", "reptime"]
 
 # Relationships to determine remaining variable values
-   relationships = ["nDataPnts = nrPnts",
+   relationships = [
+#                    "nxShim = $gData->specParameters->xShim$",
+#                    "nyShim = $gData->specParameters->yShim$",
+#                    "nzShim = $gData->specParameters->zShim$",
+#                    "noShim = $gData->specParameters->oShim$",
+
+                    "nDataPnts = nrPnts",   
                     "a90Amp    = 90AmplitudeCh1",
                     "d90Dur    = pulseLengthCh1",
                     "dAcqDelay = acqDelay",
@@ -37,9 +43,21 @@ procedure(pulse_program,dir,mode,pars)
 
 # Pulse sequence
    initpp(dir) # Reset internal parameter list
+
+#      gradon("x",nxShim)                    # Set x shim
+#      gradon("y",nyShim)                    # Set y shim
+#      gradon("z",nzShim)                    # Set z shim 
+#      gradon("o",noShim)                    # Set o shim 
+
       pulse(mode,a90Amp,p1,d90Dur)     # RF pulse
       delay(dAcqDelay)                 # Pulse - acquire delay
       acquire("overwrite",nDataPnts)   # Acquire echo and wait
+
+#      gradoff("x")                    # Set x shim
+#      gradoff("y")                    # Set y shim
+#      gradoff("z")                    # Set z shim 
+#      gradoff("o")                    # Set o shim 
+
    lst = endpp(0) # Return parameter list
 
 # Phase cycle list

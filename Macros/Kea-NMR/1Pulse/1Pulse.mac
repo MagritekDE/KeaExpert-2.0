@@ -113,7 +113,9 @@ procedure(execpp,guipar,ppList,pcList,pcIndex,varIndex)
 
 # Calculate suitable time and frequency axes
    tAxis = ([0:1:totPnts-1]/totPnts)*totTime*1000   # (us)
-   fAxis = ([0:1:totPnts-1]-totPnts/2)/totTime*1000 # (Hz)
+ #  fAxis = ([0:1:totPnts-1]-totPnts/2)/totTime*1000 # (Hz)
+   fAxis = ([0:1:totPnts*zf-1]-totPnts*zf/2)/(totTime*zf)*1000
+
 
 # Time domain filter
    if(filter == "yes")
@@ -160,10 +162,10 @@ procedure(execpp,guipar,ppList,pcList,pcIndex,varIndex)
       sumData = ucsRun:accumulate(accumulate,pAcq,sumData,data)
 
     # FT the data
-      (phasedTimeData,spectrum) = ucsRun:transformData(sumData,fAxis,guipar)
+      (phasedTimeData,spectrum,ph) = ucsRun:transformData(zerofill(sumData,zf*totPnts, "end"),fAxis,guipar)
 
     # Plot the FID and spectrum 
-      ucsPlot:graphTimeAndFreq(pt1,pt2,tAxis,phasedTimeData,fAxis,spectrum,scan,guipar)
+      ucsPlot:graphTimeAndFreq(pt1,pt2,tAxis,sumData,fAxis,spectrum,scan,guipar)
 
     # Check if complete button pressed
       if(check == "finish")
@@ -183,7 +185,7 @@ procedure(execpp,guipar,ppList,pcList,pcIndex,varIndex)
    result->ty = sumData/scan
    result->fx = fAxis
    result->fy = spectrum/scan
-
+   result->ph = ph
 # Return result
    return(result)
 

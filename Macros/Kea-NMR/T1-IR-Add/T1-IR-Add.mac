@@ -94,7 +94,7 @@ procedure(getseqpar)
           "totPnts = nrPnts",
           "totTime = acqTime"]
    var = ["a1","a2","w1"]
-   pp_list = ["n2","n3","n4","n5","nPnts","a2","p1","d1","w1","a1","p2","d3","nrEchoes","l1","p3","d4","n6","d5"]
+   pp_list = ["n2","n3","n4","n5","nrPnts","a2","p1","d1","w1","a1","p2","d3","nrEchoes","l1","p3","d4","n6","d5"]
    pp_name = "T1-IR-Add.p"
    phase_list = [0,2,0,2;0,0,2,2;1,1,1,1;0,0,2,2]
 
@@ -169,6 +169,12 @@ procedure(execpp,guipar,ppList,pcList,pcIndex,varIndex)
 # First time we put the ieTime at the start
    tEndPS = time()
 
+#   if(autoPhase == "yes")
+#      startStep = -1
+#   else
+#      startStep = 0  
+#   endif
+
 # Loop over the delay times
    for(d = -3 to nrSteps-1)
 
@@ -195,6 +201,7 @@ procedure(execpp,guipar,ppList,pcList,pcIndex,varIndex)
 
     # Initialise FID array
       sumData = cmatrix(totPnts)  
+
 
    # Accumulate scan
       for(scan = 0 to nrScans-1)
@@ -259,17 +266,21 @@ procedure(execpp,guipar,ppList,pcList,pcIndex,varIndex)
 
       elseif(d == -1) # Get maximum echo amplitude and update phase
          if(autoPhase == "yes")
-            ph = ucsRun:autoPhaseFreq(sumData)-180
+            ph = ucsRun:autoPhase(sumData,"maxreal") #-180
             try
                n = findobj(0,"name","rxPhase")
-               newPhase = (eval(getpar(0,n,"text"))-ph)%360
-               setpar(0,n,"text",newPhase)  
+               phOld = getpar(0,n,"value")
+#               newPhase = (eval(getpar(0,n,"text"))-ph+180)%360
+#               setpar(0,n,"text",newPhase)  
+#               phNew = ((ph*180/pi)+phOld)%360
+               phNew = ((ph)+phOld)%360
+               setpar(0,n,"text",phNew)
             catch; endtry;
             pc = exp(i*ph/180*pi)
          else
             pc = 1
          endif
-         maxEcho = sumData
+         maxEcho = 0
 
       elseif(d >= 0)  
  
@@ -279,7 +290,7 @@ procedure(execpp,guipar,ppList,pcList,pcIndex,varIndex)
 
      # Plot the integrals
 
-         (resultOut,r) = ucsPlot:fitAndGraph(pt3,echoDelay,echoInt,d+1,"T2",echoError,
+         (resultOut,r) = ucsPlot:fitAndGraph(pt3,echoDelay,echoInt,d+1,"T1IR",echoError,
                             "180-90 delay (ms)","Average echo amplitude",
                             "T_(1) attenuation data",
                             "T_(1) = RESULT ms",guipar)
