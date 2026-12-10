@@ -50,8 +50,7 @@ endproc()
 
 procedure(backdoor, activeChannel=1)
 
-   parList = :getParameterList()
-   par = :readSpecPar(parList,0,activeChannel);
+   par = :readSpecPar(null,0,activeChannel);
    HardwareCap = eval(getlistvalue(par,"HardwareCap"))
    HWbin = :dec2bin(HardwareCap)
 
@@ -150,6 +149,7 @@ procedure(dragNDrop, path, file, extension, objNr)
     
 endproc()
 
+
 ############################################
 # Convert a signed float to a 2s complement 
 # 16 bit integer
@@ -216,6 +216,7 @@ procedure(FloatToUInt24,n)
 
 endproc(n)
 
+
 ############################################
 # Convert an unsigned float to a 2s  
 # complement 8 bit integer
@@ -237,8 +238,9 @@ endproc(n)
 # are stored in the spectrometer parameter memory space
 ##############################################################
 
-procedure(getParameterList)
+procedure(getParameterList, ver=128)
 
+   if(ver == 127)
                 #   Variable-name         default-value  type      scale_factor  byte_adrs
       parList = ["SystemID",                  "0",    "ascii16",       "1",     
                  "HardwareCap",               "0",    "bits32",        "1",     
@@ -271,6 +273,40 @@ procedure(getParameterList)
                  "pgo",                       "5",    "uint16",        "10",      
                  "rfAmpLocation",             "i",    "ascii16",       "1"]        
 
+   else
+
+               #   Variable-name         default-value  type      scale_factor  byte_adrs
+      parList = ["SystemID",                  "0",    "ascii16",       "1",     
+                 "HardwareCap",               "0",    "bits32",        "1",     
+
+                 "jitterCh1",                 "0",    "uint8",         "1",      
+                 "jitterCh2",                 "0",    "uint8",         "1",      
+
+                 "frequencyCh1",              "0",    "int32",         "1000",   
+                 "pulseLengthCh1",            "1",    "uint16",        "10",    
+                 "pulseAmplitudeCh1",         "-85",  "int16",         "10",    
+                 "frequencyCh2",              "0",    "int32",         "1000",   
+                 "pulseLengthCh2",            "1",    "uint16",        "10",    
+                 "pulseAmplitudeCh2",         "-85",  "int16",         "10",    
+
+                 "xMaxGrad",                  "0",    "int32",         "100",      
+                 "yMaxGrad",                  "0",    "int32",         "100",      
+                 "zMaxGrad",                  "0",    "int32",         "100",      
+                 "oMaxGrad",                  "0",    "int32",         "100",      
+
+                 "xShim",                     "0",    "int32",         "10000",      
+                 "yShim",                     "0",    "int32",         "10000",      
+                 "zShim",                     "0",    "int32",         "10000",      
+                 "oShim",                     "0",    "int32",         "10000",      
+
+                 "receiverCal",               "660",  "uint16",        "1",     
+                 "preampGain",                "65",   "uint16",        "1",    
+                 "rxAmpCor",                  "1.25", "uint16",        "100",      
+                 "rxOptGaindB",               "40",   "uint16",        "1",
+
+                 "pgo",                       "5",    "uint16",        "10",      
+                 "rfAmpLocation",             "i",    "ascii16",       "1"]
+   endif
 
 endproc(parList)
 
@@ -431,6 +467,20 @@ procedure(importShims)
    endif
 
 endproc()
+
+############################################
+# Convert a 2s complement 32 bit integer
+# to a normal signed float
+############################################
+
+procedure(Int32ToFloat,n)
+
+  if(n >= 2^31)
+    n = n-2^32   
+  endif
+
+endproc(n)
+
 
 ############################################
 # Convert a 2s complement 16 bit integer
@@ -1027,10 +1077,10 @@ procedure(readSpecPar, parList=null, guiCall=0, returnRaw=0, par=null)
       lst = ["parVersion = $parVersion$"]
  
       if(parList == null)
-         parList = :getParameterList()
+         parList = :getParameterList(parVersion)
       endif
 
-      if(parVersion == 127) # Kea FX3/DSP new version
+      if(parVersion == 127 | parVersion == 128) # Kea FX3/DSP new version
    
          sz = size(parList) 
          c = 3
@@ -1047,9 +1097,9 @@ procedure(readSpecPar, parList=null, guiCall=0, returnRaw=0, par=null)
                c = c + 16
   
             elseif(type == "bits32" | type == "int32")
-   
-               num = (par[c]*2d^24+par[c+1]*2d^16+par[c+2]*2d^8+par[c+3])/scale
-               lst = lst + ["$name$ = $round(num)$"]
+
+               num = :Int32ToFloat((par[c]*2d^24+par[c+1]*2d^16+par[c+2]*2d^8+par[c+3]))/scale
+               lst = lst + ["$name$ = $num$"]
                c = c + 4
    
             elseif(type == "uint8")
@@ -1112,18 +1162,6 @@ procedure(readSpecPar, parList=null, guiCall=0, returnRaw=0, par=null)
       endif
 
    endtry
-
-
-   if(guiCall == 1 | guiCall == 3) # If called from this UI or raw list multiply frequencies by *2
-
-         frequencyCh1 = getlistvalue(lst,"frequencyCh1")
-         frequencyCh2 = getlistvalue(lst,"frequencyCh2")
-         lst = setlistvalue(lst,"frequencyCh1","$2*eval(frequencyCh1)$")
-         lst = setlistvalue(lst,"frequencyCh2","$2*eval(frequencyCh2)$")
-
-   endif
-
-
 
    # If called from this UI then update interface to show corrected setpoints
    if(guiCall == 1)   
@@ -1366,9 +1404,6 @@ procedure(writeDSPPar)
    HWbin = :dec2bin(eval(HardwareCap))
 
    assignlist(lst)
-
-   frequencyCh1   = getlistvalue(lst,"frequencyCh1")
-   frequencyCh2 = getlistvalue(lst,"frequencyCh2")
    
 # Allocate space for the array which will be written to the DSP
    nrBlocks = 2
@@ -1378,10 +1413,10 @@ procedure(writeDSPPar)
 
    par[0] = 0x01  # DSP par version number part 1
    par[1] = 0x02  # DSP par version number part 2
-   par[2] = 0x07  # DSP par version number part 3
+   par[2] = 0x08  # DSP par version number part 3
 
 # Read the complete list of parameters which are stored on the DSP
-   parList = :getParameterList()
+   parList = :getParameterList(128)
    szParList = size(parList)
 
 # Loop over this list seeing if each parameter is present in the UI
@@ -1400,13 +1435,6 @@ procedure(writeDSPPar)
          txt = default
       else
          txt = getpar(0,m,"text")
-      endif
-
-      if(name == "frequencyCh1")
-         txt = "$0.5*eval(frequencyCh1)$"
-      endif
-      if(name == "frequencyCh2")
-         txt = "$0.5*eval(frequencyCh2)$"
       endif
 
       if(type == "ascii16")
