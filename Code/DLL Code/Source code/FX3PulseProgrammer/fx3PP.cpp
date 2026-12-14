@@ -230,7 +230,7 @@ short Report2(DLLParameters* par, char* args);
 
 uint32 ConvertTxGain(float ampdB);
 void ConvertFrequency(double frequencyMHz, uint32& digFreq1, uint32& digFreq2);
-long GetAcqTime(float dwellTime, long nrPnts, bool useFIRFilter);
+float GetAcqTime(float dwellTime, long nrPnts, bool useFIRFilter);
 
 // General utilities
 double GetMsTime();
@@ -1540,7 +1540,7 @@ short AcquireOff(DLLParameters* par, char* args)
 
 *******************************************************/
 
-long GetAcqTime( float dwellTime, long nrPnts, bool useFIRFilter)
+float GetAcqTime( float dwellTime, long nrPnts, bool useFIRFilter)
 {
 	long CIC_Scale;
 	long ignorePnts = 6;
@@ -1568,19 +1568,25 @@ long GetAcqTime( float dwellTime, long nrPnts, bool useFIRFilter)
 	FIRDelay = 10.0 * (50 + FIRScale + FIRStartDelay) / 1000.0;
 
 	if (useFIRFilter)
-		acqTm = (int)((nrPnts + ignorePnts) * dwellTime + CICDelay + FIRDelay +0.5);
+	{
+		acqTm = (int)((nrPnts + ignorePnts) * dwellTime + CICDelay + FIRDelay + 0.5);
+	}
 	else
 	{
 		// Make allowances for CIC shift register delays - how to calculate these values ?
-		//scaleDwellTime = [0.5, 1, 2, 5, 10, 20, 50, 100, 200, 500, 1000, 2000]
-		//scaleDelay = [0.11, 0.15, 0.19, 0.27, 0.31, 0.35, 0.39, 0.43, 0.47, 0.51, 0.55, 0.59] + 0.32
-		//indx = findindex(scaleDwellTime, dwellTime);
-		//CICScaleDelay = scaleDelay[indx];
-		long CICScaleDelay = 1; //scaleDelay[indx];
-		acqTm = (int)((nrPnts + ignorePnts) * dwellTime + CICDelay + CICScaleDelay +0.5);
+		float scaleDwellTime[] = { 0.5, 1, 2, 5, 10, 20, 50, 100, 200, 500, 1000, 2000 };
+		float scaleDelay[] = { 0.11, 0.15, 0.19, 0.27, 0.31, 0.35, 0.39, 0.43, 0.47, 0.51, 0.55, 0.59 }; 
+		int i;
+		for (i = 0; i < sizeof(scaleDwellTime) / sizeof(float); i++)
+		{
+			if (scaleDwellTime[i] >= dwellTime)
+				break;
+		}
+		float CICScaleDelay = scaleDelay[i] + 0.32;
+		acqTm = (nrPnts + ignorePnts) * dwellTime + CICDelay + CICScaleDelay;
 	}
 
-	return(acqTm + 1);
+	return(acqTm);
 }
 
 
