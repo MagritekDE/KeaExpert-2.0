@@ -1424,7 +1424,7 @@ short AcquireOn(DLLParameters* par, char* args)
 			ps->push_back(20);  ps->push_back(0x0000); ps->push_back(psInfo.currentTTL | 0x10);
 			ps->push_back(80);  ps->push_back(0x0000); ps->push_back(psInfo.currentTTL | 0x01);
 
-			psInfo.currentTTL = 0x01;
+			psInfo.currentTTL = psInfo.currentTTL | 0x01;
 			psInfo.lineCnt += 7;
 		}
 		else if (mode == "adc")
@@ -1437,7 +1437,7 @@ short AcquireOn(DLLParameters* par, char* args)
 			ps->push_back(20);              ps->push_back(0x0000); ps->push_back(psInfo.currentTTL | 0x10);
 			ps->push_back(80);              ps->push_back(0x0000); ps->push_back(psInfo.currentTTL | 0x01);
 
-			psInfo.currentTTL = 0x01;
+			psInfo.currentTTL = psInfo.currentTTL | 0x01;
 			psInfo.lineCnt += 7;
 		}
 		else if (mode == "append")
@@ -1450,7 +1450,7 @@ short AcquireOn(DLLParameters* par, char* args)
 			ps->push_back(20);  ps->push_back(0x0000); ps->push_back(psInfo.currentTTL | 0x10);
 			ps->push_back(100);  ps->push_back(0x0000); ps->push_back(psInfo.currentTTL | 0x01);
 
-			psInfo.currentTTL = 0x01;
+			psInfo.currentTTL = psInfo.currentTTL | 0x01;
 			psInfo.lineCnt += 6;
 
 		}
