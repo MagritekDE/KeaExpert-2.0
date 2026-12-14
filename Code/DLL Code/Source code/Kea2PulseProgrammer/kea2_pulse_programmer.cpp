@@ -5141,10 +5141,10 @@ short LoopStart(DLLParameters* par, char *args)
    short nrArgs;
    CText nrTimes;
    long NrTimes;
-   CText loopName;
+   CText loopName, durationDummy;
    FILE *fp;
 
-   if((nrArgs = ArgScan(par->itfc,args,2,"loop name, number repeats","ee","qq",&loopName,&nrTimes)) < 0)
+   if((nrArgs = ArgScan(par->itfc,args,2,"loop name, number repeats","eee","qqq",&loopName,&nrTimes,&durationDummy)) < 0)
       return(nrArgs);
 
    if(!parList)
@@ -5211,10 +5211,10 @@ short LoopStart(DLLParameters* par, char *args)
 short LoopEnd(DLLParameters* par, char *args)
 {
    short nrArgs;
-   CText loopName;
+   CText loopName, durationDummy;
    FILE *fp;
 
-   if((nrArgs = ArgScan(par->itfc,args,1,"loop name","e","q",&loopName)) < 0)
+   if((nrArgs = ArgScan(par->itfc,args,1,"loop name","ee","qq",&loopName, &durationDummy)) < 0)
       return(nrArgs);
 
    if(!parList)
