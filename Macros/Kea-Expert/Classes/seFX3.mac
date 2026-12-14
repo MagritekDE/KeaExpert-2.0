@@ -463,7 +463,8 @@ procedure(initAndExecPP, self, path, macroName, guipar, wv_rel, wv_var, wv_pp_li
    endif
 
 # Get the start (spectrometer initialisation) code and fill in the missing information. Store the result in wvFX3Info
-   rxGainStr = self->loadTRexStartCode(b1FreqCh1, b1FreqCh2, freqRx, flatFilter, rxGain, dwellTime, rxPhase, specialMode)# In the simple Prospa environment these were window
+   rxGainStr = self->loadTRexStartCode(b1FreqCh1, b1FreqCh2, freqRx, flatFilter, rxGain, dwellTime, rxPhase, specialMode)
+# In the simple Prospa environment these were window
 # variables. Here they are added to guipar. We will
 # keep these names for backward compatibility
    par =    ["wvAutoScale         = \"$autoScale$\"",
@@ -474,9 +475,9 @@ procedure(initAndExecPP, self, path, macroName, guipar, wv_rel, wv_var, wv_pp_li
              "wvFreqMax           = $freqMax$",
              "wvApplyPreampFactor = \"$calibrateForPreamp$\"",
              "wvApplyRxampFactor  = \"$calibrateForRxAmp$\"",
-             "wvPreampGain        = $preampGain$",
-             "wvRxAmpCor          = $rxAmpCorrection$",
-             "wvRxCal             = $rxCalibration$",
+             "wvPreampGain        = $gData->specParameters->preampGain$",
+             "wvRxAmpCor          = $gData->specParameters->rxAmpCor$",
+             "wvRxCal             = $gData->specParameters->receiverCal$",
              "wv_pp_name          = \"$wv_pp_name$\"",
              "wvMaxDutyCycle      = $maxDutyCycle$",
              "wvMaxPSDutyCycle    = $maxPSDutyCycle$",
