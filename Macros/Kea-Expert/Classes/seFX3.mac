@@ -385,6 +385,9 @@ procedure(initAndExecPP, self, path, macroName, guipar, wv_rel, wv_var, wv_pp_li
       rxLat = rxLat + (3 - self->nrPntsToIgnoreCIC)*dwellTime + 1.65
    endif
 
+# We may need pgo
+   pgo = gData->specParameters->pgo
+
 # Evaluate the relationship variables and make them local
    assignlist(wv_rel)
 
@@ -496,7 +499,7 @@ procedure(initAndExecPP, self, path, macroName, guipar, wv_rel, wv_var, wv_pp_li
                 "yshim           = $yshim$",
                 "zshim           = $zshim$",
                 "oshim           = $oshim$",
-                "pgo             = 5",
+                "pgo             = $gData->specParameters->pgo$",
                 "rxLat           = $rxLat$",
                 "freqScaleFactor = 10",
                 "rxGain1         = \"$rxGainStr[0]$\"",

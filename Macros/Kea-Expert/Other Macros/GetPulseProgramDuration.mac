@@ -56,7 +56,7 @@ procedure(fx3Duration, protocol, usePPBlocks, guipar)
 
 # Intialize the pulse sequence vector
    wvFX3Info->psStartCode = 0
-   wvFX3Info->pgo = 5
+   wvFX3Info->pgo = gData->specParameters->pgo
    wvFX3Info->dwellTime = dwellTime
    wvFX3Info->flatFilter = flatFilter
 
@@ -72,6 +72,7 @@ procedure(fx3Duration, protocol, usePPBlocks, guipar)
 
 # Generate the pulse program parameter list
    assignlist(gData->preferences)
+   pgo = gData->specParameters->pgo
    assignlist(ppInfo->rel)
 
 # Replace tables with simple 2x1 array
@@ -103,6 +104,7 @@ procedure(fx3Duration, protocol, usePPBlocks, guipar)
    usequotedstrings("false")
    wvFX3Info->mode = "compile"
    wvFX3Info->getDuration = 1
+
    try
       proc("wvFX3Info","internal",pars)
       usequotedstrings("true")
@@ -164,6 +166,7 @@ procedure(dspDuration, protocol, usePPBlocks, guipar)
    rxLat = 1
    assignlist(gData->preferences)
    assignlist(guipar) # guipar variable override any preferences
+   pgo = gData->specParameters->pgo
    assignlist(ppInfo->rel)
 
   # pars = mkparlist(ppInfo->pp_list)
