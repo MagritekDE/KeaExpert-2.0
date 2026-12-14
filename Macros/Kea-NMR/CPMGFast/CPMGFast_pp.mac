@@ -34,12 +34,12 @@ procedure(pulse_program,dir,mode,pars)
                     "a90      = 90AmplitudeCh1",
                     "a180     = 180AmplitudeCh1",
                     "dRF      = pulseLengthCh1",
-#                    "d90_180  = echoTime/2-(pgo+dRF+1)",
-#                    "d180_acq = echoTime/2-acqTime*500-(dRF/2+1)+rxLat+echoShift",
-#                    "dAcq     = echoTime-d180_acq-(pgo+dRF+1)",
-                    "d90_180  = echoTime/2-(pgo+dRF+2)",
-                    "d180_acq = echoTime/2-acqTime*500-(dRF/2+2)+rxLat+echoShift",
-                    "dAcq     = echoTime-d180_acq-(pgo+dRF+2)",
+                    "dProc1   = (gData->procType==\"DSP\")*0.5 + (gData->procType==\"FX3\")*1.1",
+                    "dProc2   = (gData->procType==\"DSP\")*0.35 + (gData->procType==\"FX3\")*1.1",
+                    "dProc3   = (gData->procType==\"DSP\")*0.9 + (gData->procType==\"FX3\")*1.1",
+                    "d90_180  = echoTime/2-(pgo+dRF+dProc1)",
+                    "d180_acq = echoTime/2-acqTime*500-(dRF/2+dProc2)+rxLat+echoShift",
+                    "dAcq     = echoTime-d180_acq-(pgo+dRF+dProc3)",
                     "nEchoes  = nrEchoes",
                     "nPnts    = nrPnts",
                     "totPnts  = nrEchoes",
@@ -62,11 +62,11 @@ procedure(pulse_program,dir,mode,pars)
    cleardata(nEchoes)                  # Number of points collected
    pulse(mode,a90,p1,dRF)              # 90 RF pulse
    delay(d90_180)                      # 90 - 180 delay
-   loop(l1,nEchoes)
+   loop(l1,nEchoes,0.1)
       pulse(mode,a180,p2,dRF)          # 180 RF pulse
       delay(d180_acq)                  # 180 - acq delay
       acquire("integrate",nPnts,dAcq)  # Acquire echo and wait
-   endloop(l1)
+   endloop(l1,0.1)
 
    lst = endpp(0) # Return parameter list
 
