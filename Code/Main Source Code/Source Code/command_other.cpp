@@ -83,8 +83,8 @@ using std::vector;
 
 #pragma warning (disable: 4996) // Ignore deprecated library functions
 
-#define VERSION 3.130 // Version number used by getversion() command
-#define VERSION_DATE "18-August-2026"
+#define VERSION 3.131 // Version number used by getversion() command
+#define VERSION_DATE "15-December-2026"
 
 // Define run mode
 
