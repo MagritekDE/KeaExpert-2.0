@@ -3,7 +3,7 @@
 
 [Setup]
 AppName=Prospa
-AppVerName=Prospa V3.130 + KeaExpert V2.02.25 (10-December-2026)
+AppVerName=Prospa V3.131 + KeaExpert V2.02.25 (15-December-2026)
 AppPublisher=Magritek
 AppPublisherURL=http://www.magritek.com
 AppSupportURL=http://www.magritek.com
@@ -20,7 +20,7 @@ WizardImageFile=..\largeIcon.bmp
 WizardImageStretch=no
 WizardSmallImageFile=..\smallIcon.bmp
 OutputDir="..\Installer Output\KeaExpert"
-OutputBaseFilename="KeaExpert V2.02.25 (10-December-2026)"
+OutputBaseFilename="KeaExpert V2.02.25 (15-December-2026)"
 
 UsePreviousAppDir=no
 ;InfoBeforeFile="KeaExpertInfoBeforeInstall.txt"
@@ -185,7 +185,7 @@ Source: "..\DLLs\msvcr110.dll";            DestDir: "{app}\DLLs"; Flags: ignorev
 
 ; Python code for running Expert
 Source: "..\Python\ExpertController\*";          DestDir: "{app}\Python\ExpertController"; Flags: ignoreversion recursesubdirs; Excludes: ".venv, .idea"
-Source: "..\Python\Python\*";                    DestDir: "{app}\Python\Python";           Flags: ignoreversion recursesubdirs; 
+;Source: "..\Python\Python\*";                    DestDir: "{app}\Python\Python";           Flags: ignoreversion recursesubdirs; 
 Source: "..\Python\RunExpertExperiment.py";      DestDir: "{app}\Python"; DestName: "RunExpertExperiment.py";    Flags: ignoreversion; 
 Source: "..\Python\makePyEnv.bat";               DestDir: "{app}\Python"; DestName: "makePyEnv.bat";             Flags: ignoreversion; 
 Source: "..\Python\startExpertController.bat";   DestDir: "{app}\Python"; DestName: "startExpertController.bat"; Flags: ignoreversion; 
