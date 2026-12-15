@@ -1383,19 +1383,20 @@ endproc(n)
 # Write the parameters to the connected DSP
 ############################################
 
-procedure(writeDSPPar)
+procedure(writeDSPPar, lst=null)
 
    if(gData->procType == "")
       print("\n   No connection to Kea - aborting command\n")
       return
    endif
 
-   if(checkcontrols(0) != "ok")
-      return
-   endif
-
 # Read the UI parameter values
-   lst = getctrlvalues(0)
+   if(lst == null)
+      if(checkcontrols(0) != "ok")
+         return
+      endif
+      lst = getctrlvalues(0)
+   endif
 
    bak = getcwd()
 
@@ -1404,7 +1405,7 @@ procedure(writeDSPPar)
    HWbin = :dec2bin(eval(HardwareCap))
 
    assignlist(lst)
-   
+ 
 # Allocate space for the array which will be written to the DSP
    nrBlocks = 2
    szAll = 84*3*nrBlocks # Number of parameter bytes (multiple of 3)
@@ -1429,12 +1430,9 @@ procedure(writeDSPPar)
       type = parList[k+2]
       scale = eval(parList[k+3])
 
-      m = findobj(0,"name",name)
-
-      if(m == -1)
+      txt = getlistvalue(lst,name)
+      if(txt == null)
          txt = default
-      else
-         txt = getpar(0,m,"text")
       endif
 
       if(type == "ascii16")
@@ -1450,7 +1448,7 @@ procedure(writeDSPPar)
 
       elseif(type == "bits32" | type == "int32")
 
-         value = round(eval(txt+"d")*scale)
+         value = round(eval(txt)*scale)
          par[c] = single((value&0xFF000000)/(2^24))
          par[c+1] = single((value&0x00FF0000)/(2^16))
          par[c+2] = single((value&0x0000FF00)/(2^8))
