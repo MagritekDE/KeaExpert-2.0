@@ -22,12 +22,10 @@ procedure(pulse_program,dir,mode,pars)
                "repTime",         "Repetition time (ms)",    "tb", "reptime"]
 
 # Relationships to determine remaining variable values
-   relationships = [
-#                    "nxShim = $gData->specParameters->xShim$",
-#                    "nyShim = $gData->specParameters->yShim$",
-#                    "nzShim = $gData->specParameters->zShim$",
-#                    "noShim = $gData->specParameters->oShim$",
-
+   relationships = ["nxShim = round(32768*gData->specParameters->xShim/gData->specParameters->xMaxGrad)",
+                    "nyShim = round(32768*gData->specParameters->yShim/gData->specParameters->yMaxGrad)",
+                    "nzShim = round(32768*gData->specParameters->zShim/gData->specParameters->zMaxGrad)",
+                    "noShim = round(32768*gData->specParameters->oShim/gData->specParameters->oMaxGrad)",
                     "nDataPnts = nrPnts",   
                     "a90Amp    = 90AmplitudeCh1",
                     "d90Dur    = pulseLengthCh1",
@@ -44,20 +42,19 @@ procedure(pulse_program,dir,mode,pars)
 # Pulse sequence
    initpp(dir) # Reset internal parameter list
 
-#      gradon("x",nxShim)                    # Set x shim
-#      gradon("y",nyShim)                    # Set y shim
-#      gradon("z",nzShim)                    # Set z shim 
-#      gradon("o",noShim)                    # Set o shim 
+      gradon("x",nxShim)               # Set shims
+      gradon("y",nyShim)      
+      gradon("z",nzShim)
+      gradon("o",noShim)
 
       pulse(mode,a90Amp,p1,d90Dur)     # RF pulse
       delay(dAcqDelay)                 # Pulse - acquire delay
       acquire("overwrite",nDataPnts)   # Acquire echo and wait
 
-#      gradoff("x")                    # Set x shim
-#      gradoff("y")                    # Set y shim
-#      gradoff("z")                    # Set z shim 
-#      gradoff("o")                    # Set o shim 
-
+      gradoff("x")                     # Turn off shims
+      gradoff("y") 
+      gradoff("z") 
+      gradoff("o")  
    lst = endpp(0) # Return parameter list
 
 # Phase cycle list
