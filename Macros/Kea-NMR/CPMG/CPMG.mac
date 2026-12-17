@@ -225,7 +225,7 @@ procedure(execpp,guipar,ppList,pcList,pcIndex,varIndex)
               ph = ph*pi/180
             endif
          endif
-   
+
       # Integrate each echo
          for(ec = 0 to nrEchoes-1)
             ampArray[ec]   = sum(real(echoData2D[~,ec]*exp(i*ph)))/nrPnts
@@ -245,7 +245,7 @@ procedure(execpp,guipar,ppList,pcList,pcIndex,varIndex)
       # Display all echoes added together
          else 
             for(col = 0 to nrPnts-1)
-               echoSum[col] = sum(echoData2D[col,~]')*exp(i*ph)
+               echoSum[col] = sum(echoData2D[col,~]')*exp(i*ph)*(scan+1)/nrEchoes
             next(col)
             ucsPlot:graphTime(pt1,
                               tAxis*1000,echoSum,scan,guipar,
