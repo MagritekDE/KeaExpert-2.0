@@ -18,24 +18,22 @@ procedure(pulse_program,dir,mode,pars)
 
 # Interface description (name, label, ctrltype, vartype)
   interface = ["b1FreqCh1",       "B1 Frequency (MHz)",      "tb",  "freq";
-               "90AmplitudeCh1",     "Pulse amplitude (dB)",    "tb",  "pulseamp";
-               "pulseLengthCh1",     "Pulse length (us)",       "tb",  "pulselength";
+               "90AmplitudeCh1",  "Pulse amplitude (dB)",    "tb",  "pulseamp";
+               "pulseLengthCh1",  "Pulse length (us)",       "tb",  "pulselength";
                "acqDelay",        "Pulse acqu. delay (us)",  "tb",  "sdelay";
-               "xShim",           "x-shim",                  "tb",  "integer,[-32768,32767]";
-               "yShim",           "y-shim",                  "tb",  "integer,[-32768,32767]";
-               "zShim",           "z-shim",                  "tb",  "integer,[-32768,32767]";
                "shimDelay",       "Shim delay (us)",         "tb",  "sdelay";
                "repTime",         "Repetition time (ms)",    "tb",  "reptime"]
 
 # Relationships to determine remaining variable values
-   relationships = ["nDataPnts = nrPnts",
+   relationships = ["nxShim = round(32768*gData->specParameters->xShim/gData->specParameters->xMaxGrad)",
+                    "nyShim = round(32768*gData->specParameters->yShim/gData->specParameters->yMaxGrad)",
+                    "nzShim = round(32768*gData->specParameters->zShim/gData->specParameters->zMaxGrad)",
+                    "noShim = round(32768*gData->specParameters->oShim/gData->specParameters->oMaxGrad)",
+                    "nDataPnts = nrPnts",
                     "a90Amp    = 90AmplitudeCh1",
                     "d90Dur    = pulseLengthCh1",
                     "dShim     = shimDelay",
                     "dAcqDelay = acqDelay",
-                    "nxShim    = xShim",
-                    "nyShim    = yShim",
-                    "nzShim    = zShim",
                     "totPnts   = nrPnts",
                     "totTime   = acqTime"]
 
@@ -48,16 +46,20 @@ procedure(pulse_program,dir,mode,pars)
 # Pulse sequence
    initpp(dir) # Reset internal parameter list
 
- #  gradon("x",nxShim)               # Make sure the magnet is shimmed
- #  gradon("y",nyShim)
- #  gradon("z",nzShim)
-   delay(dShim)
-   pulse(mode,a90Amp,p1,d90Dur)        # RF pulse
-   delay(dAcqDelay)                 # Pulse - acquire delay
-   acquire("overwrite",nDataPnts)   # Acquire echo and wait
- #  gradoff("x")
- #  gradoff("y")
- #  gradoff("z")
+      gradon("x",nxShim)               # Set shims
+      gradon("y",nyShim)      
+      gradon("z",nzShim)
+      gradon("o",noShim)
+
+      delay(dShim)
+      pulse(mode,a90Amp,p1,d90Dur)        # RF pulse
+      delay(dAcqDelay)                 # Pulse - acquire delay
+      acquire("overwrite",nDataPnts)   # Acquire echo and wait
+
+      gradoff("x")                     # Turn off shims
+      gradoff("y") 
+      gradoff("z") 
+      gradoff("o")
 
    lst = endpp(0) # Return parameter list
 
