@@ -34,6 +34,7 @@
 #define LOG_NORMAL      15
 #define CAP_FIT         16
 #define PEAKFIT         17
+#define SR_OFF_FIT      18
 
 /* Functions used defined in this file */
 
@@ -74,6 +75,8 @@ short BiExpFit(DLLParameters*,char *parameters);
 short GaussFit(DLLParameters*,char *parameters);
 short LorentzianFit(DLLParameters*,char *parameters);
 short ExpFitWithOffset(char*);
+short ExpFitSROffset(DLLParameters* par, char* parameters);
+
 short LogNormalFit(DLLParameters* par, char *parameters);
 extern short CapillaryFit(DLLParameters*,char*);
 short LorentziansFit(DLLParameters* par, char *parameters);
@@ -1285,6 +1288,268 @@ ex:
    return(err);
 }
 
+// Fit saturation-recovery data with offset to the supplied xy data
+//
+//   y = Minf - (Minf - Y0)*exp(-x/T1)
+//
+//   a[1] = Minf  (plateau, fully recovered signal)
+//   a[2] = 1/T1
+//   a[3] = Y0    (signal at x = 0; negative, zero or positive)
+//
+// Syntax: (fit, T1, Minf, Y0, T1err, MinfErr, Y0err, chisq) = expfitsroffset(x, y, [noise], [report], [maxIter])
+
+short ExpFitSROffset(DLLParameters* par, char* parameters)
+{
+   long* ia;
+   float* x, * y, * sig, * a;
+   float** covar, ** alpha;
+   float chisq, lamda;
+   long ma, i, ndata, nit, nrPar, nAvg;
+   long max_it = 100;
+   float noiseLevel = 0;
+   short nrArgs;
+   float NL;
+   short calcNoise = 0;
+   Variable varX;
+   Variable varY;
+   char report[50] = "no";           // initialised: argument is optional
+   short err = OK;
+   float yInf, yStart, depth, T1;
+   float dT1, dMinf, dY0;
+   float** bestFit;                   // declared here so 'goto ex' never jumps over an initialisation
+   float val;
+   float* dyda;
+
+   // Get info from user ******************************/
+   if ((nrArgs = ArgScan(par->itfc, parameters, 2, "x, y, [noise], [report], [maxIter]", "eeeee", "vvfsl", &varX, &varY, &noiseLevel, report, &max_it)) < 0)
+      return(nrArgs);
+
+   // Check for errors *************************/
+   if (noiseLevel < 0)
+   {
+      ErrorMessage("noise level must be positive");
+      return(ERR);
+   }
+
+   type = SR_OFF_FIT;
+
+   // Check for input errors *************************************************
+   if (VarRowSize(&varX) != 1 || VarRowSize(&varY) != 1)
+   {
+      ErrorMessage("x or y variable is not a row vector");
+      return(ERR);
+   }
+
+   ndata = VarColSize(&varX);
+
+   if (ndata == 0)
+   {
+      ErrorMessage("Zero data width");
+      return(ERR);
+   }
+
+   if (VarColSize(&varX) != VarColSize(&varY))
+   {
+      ErrorMessage("x & y vectors do not have same length");
+      return(ERR);
+   }
+
+   nrPar = 3;
+
+   if (ndata <= nrPar)
+   {
+      ErrorMessage("at least 4 data points are needed for an SR fit");
+      return(ERR);
+   }
+
+   // Allocate memory ***************************/
+   ia = MakeIVectorNR(1L, nrPar);
+   x = MakeVectorNR(1L, ndata);
+   y = MakeVectorNR(1L, ndata);
+   sig = MakeVectorNR(1L, ndata);
+   a = MakeVectorNR(1L, nrPar);
+
+   // Copy data to x,y arrays ******************************************
+   for (i = 1; i <= ndata; i++)
+   {
+      x[i] = VarRealMatrix(&varX)[0][i - 1];
+      y[i] = VarRealMatrix(&varY)[0][i - 1];
+   }
+
+   // Initialize some data values ****************/
+   ma = nrPar;
+   for (i = 1; i <= nrPar; i++)
+      ia[i] = i;
+
+   covar = MakeMatrix2DNR(1L, nrPar, 1L, nrPar);
+   alpha = MakeMatrix2DNR(1L, nrPar, 1L, nrPar);
+
+   // SR-specific checks on the delay axis *****************************
+   if (x[1] < 0)
+   {
+      ErrorMessage("recovery delays must be >= 0");
+      err = ERR;
+      goto ex;
+   }
+   for (i = 2; i <= ndata; i++)
+   {
+      if (x[i] <= x[i - 1])
+      {
+         ErrorMessage("recovery delays must be strictly increasing");
+         err = ERR;
+         goto ex;
+      }
+   }
+
+   // Estimate initial parameter values ***********/
+   // Plateau: mean of the last 1-3 points (less sensitive to noise)
+   nAvg = ndata / 4;
+   if (nAvg < 1) nAvg = 1;
+   if (nAvg > 3) nAvg = 3;
+   yInf = 0;
+   for (i = ndata - nAvg + 1; i <= ndata; i++)
+      yInf += y[i];
+   yInf /= nAvg;
+
+   yStart = y[1];
+   depth = yInf - yStart;            // how far the signal recovers; must be > 0 for SR
+
+   if (depth <= 0)
+   {
+      ErrorMessage("data do not recover (end <= start) - check phase/sign or use expfitoffset for a decay");
+      err = ERR;
+      goto ex;
+   }
+
+   // T1: first delay at which the remaining deficit (yInf - y) drops below depth/e
+   T1 = 0;
+   for (i = 2; i <= ndata; i++)
+   {
+      if (yInf - y[i] < depth * 0.3679)
+      {
+         T1 = x[i] - x[1];
+         break;
+      }
+   }
+   if (T1 <= 0)                       // 1/e not reached - crude guess
+      T1 = (x[ndata] - x[1]) / 3.0;
+
+   a[1] = yInf;
+   a[2] = 1.0 / T1;
+   // Y0 is defined at x = 0: extrapolate back from the first point if x[1] > 0
+   if (x[1] * a[2] < 5)
+      a[3] = yInf - depth * exp(x[1] * a[2]);
+   else
+      a[3] = yStart;
+
+   // Set uncertainties to noise level ********/
+   if (noiseLevel == 0)
+   {
+      calcNoise = 1;
+      noiseLevel = 1;
+   }
+   for (i = 1; i <= ndata; i++)
+      sig[i] = noiseLevel;
+
+   // Fit data ********************************/
+   nit = 0;
+   lamda = -1.0;
+   chisq = 0;
+   do
+   {
+      if (nlfit(x, y, sig, ndata, a, ia, ma, covar, alpha, &chisq, function, &lamda) == ERR)
+      {
+         err = ERR;
+         goto ex;
+      }
+      nit++;
+   } while (lamda > 0.00001 && nit <= max_it);
+   lamda = 0.0;
+   if (nlfit(x, y, sig, ndata, a, ia, ma, covar, alpha, &chisq, function, &lamda) == ERR)
+   {
+      err = ERR;
+      goto ex;
+   }
+
+   // Physical sanity of result ****************/
+   if (a[2] <= 0)
+   {
+      ErrorMessage("fit gave non-physical T1 (1/T1 <= 0) - check data");
+      err = ERR;
+      goto ex;
+   }
+
+   T1 = 1.0 / a[2];
+
+   if (calcNoise)
+      NL = sqrt(chisq / (ndata - nrPar));
+   else
+      NL = 1;
+
+   dMinf = sqrt(covar[1][1]) * NL;
+   dT1 = sqrt(covar[2][2]) / sqr(a[2]) * NL;
+   dY0 = sqrt(covar[3][3]) * NL;
+
+   // Print out results of data ***************/
+   if (!strcmp(report, "yes"))
+   {
+      // Warnings about sampling (only with report)
+      if (x[ndata] < 3 * T1)
+         TextMessage("\n   Warning: max delay (%g) < 3*T1 (%g) - plateau poorly defined", x[ndata], 3 * T1);
+      if (x[1] > T1)
+         TextMessage("\n   Warning: first delay (%g) > T1 (%g) - early recovery not sampled", x[1], T1);
+
+      if (calcNoise)
+         TextMessage("\n\n     noise ............. %2.3f", NL);
+      else
+         TextMessage("\n");
+      TextMessage("\n     Iterations ......... %ld", nit);
+      TextMessage("\n     T1 ................. %2.4g +- %2.3g", T1, dT1);
+      TextMessage("\n     Plateau (Minf) ..... %2.4g +- %2.3g", a[1], dMinf);
+      TextMessage("\n     Y0 (x = 0) ......... %2.4g +- %2.3g", a[3], dY0);
+      TextMessage("\n     Recovery (Minf-Y0) . %2.4g", a[1] - a[3]);
+
+      // Print out statistics ***********************/
+      TextMessage("\n     Normalised chi-squared .... %2.2f\n", chisq / (ndata - nrPar) / sqr(NL));
+   }
+
+   // Make best fit vector (ans1 & ans)
+   bestFit = MakeMatrix2D(ndata, 1);
+   dyda = MakeVectorNR(1L, ma);
+
+   for (i = 1; i <= ndata; i++)
+   {
+      function(x[i], a, &val, dyda, nrPar);
+      bestFit[0][i - 1] = val;
+   }
+   FreeVectorNR(dyda, 1L, ma);
+
+   // Return to user bestFit in ans and ans1 ****
+   par->retVar[1].MakeAndLoadMatrix2D(bestFit, ndata, 1);
+   FreeMatrix2D(bestFit);
+
+   // Return other parameters in ans2 ... ans8
+   par->retVar[2].MakeAndSetFloat(T1);
+   par->retVar[3].MakeAndSetFloat(a[1]);      // Minf
+   par->retVar[4].MakeAndSetFloat(a[3]);      // Y0
+   par->retVar[5].MakeAndSetFloat(dT1);
+   par->retVar[6].MakeAndSetFloat(dMinf);
+   par->retVar[7].MakeAndSetFloat(dY0);
+   par->retVar[8].MakeAndSetFloat(chisq / (ndata - nrPar));
+   par->nrRetVar = 8;
+
+   // Free memory ********************************/
+ex:
+   FreeIVectorNR(ia, 1L, nrPar);
+   FreeVectorNR(x, 1L, ndata);
+   FreeVectorNR(y, 1L, ndata);
+   FreeVectorNR(sig, 1L, ndata);
+   FreeVectorNR(a, 1L, nrPar);
+   FreeMatrix2DNR(covar, 1L, nrPar, 1L, nrPar);
+   FreeMatrix2DNR(alpha, 1L, nrPar, 1L, nrPar);
+
+   return(err);
+}
 
 // Try and fit 1 decaying exponential to the suppied xy data
 
@@ -4490,6 +4755,17 @@ void function(float x,float a[], float *y,float dydx[], long na)
          dydx[3] = 1;
          break;
       }
+      case(SR_OFF_FIT): // Saturation recovery with offset y = a[1] + (a[3]-a[1])*exp(-x*a[2])
+      {                 // a[1] = Minf (plateau), a[2] = 1/T1, a[3] = Y0 (value at x = 0)
+         arg = -x * a[2];
+         if (arg > 80) arg = 80;            // overflow guard if a trial step makes a[2] < 0
+         ex = exp(arg);
+         *y = a[1] + (a[3] - a[1]) * ex;
+         dydx[1] = 1.0 - ex;
+         dydx[2] = -(a[3] - a[1]) * x * ex;
+         dydx[3] = ex;
+         break;
+      }
       case(DIFF_FIT1): // Vary gradient i.e.  y = a[1]*exp(-gamma^2*x^2*sdel^2*a[2]*(lgdel-smdel/3))
       {
          fac = sqr(smdel*2.69e8*x)*(lgdel-smdel/3.0);
@@ -4709,6 +4985,17 @@ short function_dbl(double x, double a[], double* y, double dydx[], long na)
          dydx[1] = ex;
          dydx[2] = -a[1] * x * ex;
          dydx[3] = 1;
+         break;
+      }
+      case(SR_OFF_FIT): // Saturation recovery with offset y = a[1] + (a[3]-a[1])*exp(-x*a[2])
+      {                 // a[1] = Minf (plateau), a[2] = 1/T1, a[3] = Y0 (value at x = 0)
+         arg = -x * a[2];
+         if (arg > 80) arg = 80;            // overflow guard if a trial step makes a[2] < 0
+         ex = exp(arg);
+         *y = a[1] + (a[3] - a[1]) * ex;
+         dydx[1] = 1.0 - ex;
+         dydx[2] = -(a[3] - a[1]) * x * ex;
+         dydx[3] = ex;
          break;
       }
       case(DIFF_FIT1): // Vary gradient i.e.  y = a[1]*exp(-gamma^2*x^2*sdel^2*a[2]*(lgdel-smdel/3))

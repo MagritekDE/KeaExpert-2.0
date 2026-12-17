@@ -24,6 +24,7 @@ extern short BiExpFit(DLLParameters*,char *parameters);
 extern short BiExpFitD(DLLParameters* par, char* parameters);
 
 extern short ExpFitWithOffset(DLLParameters*,char*);
+extern short ExpFitSROffset(DLLParameters*, char*);
 extern short NonLinearFit(DLLParameters*, char*);
 extern short NonLinearFitD(DLLParameters*, char*);
 extern short PhaseCorrection(DLLParameters*, char*);
@@ -50,7 +51,8 @@ EXPORT short AddCommands(char *command, char *parameters, DLLParameters *dpar)
    else if (!strcmp(command, "t2fit"))           r = T2Fit(dpar, parameters);
    else if (!strcmp(command, "t2fitd"))          r = T2FitD(dpar, parameters);
    else if(!strcmp(command,"t1fit"))             r = T1Fit(dpar,parameters);
-   else if(!strcmp(command,"expofffit"))         r = ExpFitWithOffset(dpar,parameters);      
+   else if(!strcmp(command,"expofffit"))         r = ExpFitWithOffset(dpar,parameters);
+   else if (!strcmp(command, "expfitsroffset"))  r = ExpFitSROffset(dpar, parameters);
    else if(!strcmp(command,"diffit"))            r = DiffFit(dpar,parameters);         
    else if(!strcmp(command,"capfit"))            r = CapillaryFit(dpar,parameters);         
    else if(!strcmp(command,"svd"))               r = SVD(dpar,parameters);  
@@ -87,6 +89,7 @@ EXPORT void ListCommands(void)
    TextMessage("   t1fit ............. single exponential fit for T1\n");
    TextMessage("   expfit ............ single exponential fit for T2\n");
    TextMessage("   expofffit ......... single exponential fit with offset\n");
+   TextMessage("   expfitsroffset ... saturation-recovery T1 fit with offset\n");
    TextMessage("   biexpfit .......... double exponential fit\n");
    TextMessage("   biexpfitd .......... double exponential fit\n");
    TextMessage("   triexpfit ......... triple exponential fit\n");
@@ -116,6 +119,7 @@ EXPORT bool GetCommandSyntax(char* cmd, char* syntax)
    else if(!strcmp(cmd,"t2fit"))           strcpy(syntax,"(VEC fit, FLOAT e0, FLOAT t2, FLOAT e0err, FLOAT t2err) = t2fit(VEC x, VEC y, [[FLOAT noise], [STR report], [INT maxIterations], [e0Guess, t2Guess])");
    else if(!strcmp(cmd,"t1fit"))           strcpy(syntax,"(VEC fit, FLOAT e0, FLOAT t1, FLOAT e0err, FLOAT t1err) = t1fit(VEC x, VEC y, STR type, [[FLOAT noise], [STR report]])");
    else if(!strcmp(cmd,"expofffit"))       strcpy(syntax,"(VEC fit, FLOAT e0, FLOAT tau, FLOAT offset, FLOAT e0err, FLOAT t2err, FLOAT offseterr) = expofffit(VEC x, VEC y, [[FLOAT noise], [STR report]])");
+   else if (!strcmp(cmd, "expfitsroffset")) strcpy(syntax, "(fit,T1,Minf,Y0,T1err,MinfErr,Y0err,chisq) = expfitsroffset(x, y, [noise], [report], [maxIter])");
    else if(!strcmp(cmd,"invert"))          strcpy(syntax,"MAT mout = invert(MAT min)");
    else if(!strcmp(cmd,"invertd"))         strcpy(syntax,"DMAT mout = invertd(DMAT min)");
    else if (!strcmp(cmd, "biexpfit"))        strcpy(syntax, "(VEC fit, FLOAT ea, FLOAT ta, FLOAT eb, FLOAT tb, FLOAT ea_err, FLOAT ta_err, FLOAT eb_err, FLOAT tb_err) = biexpfit(VEC x, VEC y, [[FLOAT noise], [STR report], [INT maxIterations]])");
