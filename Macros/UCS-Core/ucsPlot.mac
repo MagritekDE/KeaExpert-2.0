@@ -917,17 +917,34 @@ procedure(fitAndGraph,prg,
         r->E0err = E0err
         r->T1err = Terr
         r->fit = fit
+#     elseif(fitType == "T1SRoffset")
+#        (fit,E0,T,offset,E0err,Terr,Offseterr) = expofffit(abscissa,real(E))
+#        result = errorstr(T,Terr,1)
+#        resultOut = result
+#        r->E0 = E0
+#        r->T1 = T
+#        r->offset = offset
+#        r->E0err = E0err
+#        r->T1err = Terr
+#        r->OffError = Offseterr
+#        r->fit = fit
      elseif(fitType == "T1SRoffset")
-        (fit,E0,T,offset,E0err,Terr,Offseterr) = expofffit(abscissa,real(E))
+        (fit,T,Minf,Y0,Terr,MinfErr,Y0err) = expfitsroffset(abscissa,real(E))
         result = errorstr(T,Terr,1)
         resultOut = result
-        r->E0 = E0
+      # Fields kept compatible with the old expofffit version
+        r->E0 = Y0 - Minf
         r->T1 = T
-        r->offset = offset
-        r->E0err = E0err
+        r->offset = Minf
+        r->E0err = sqrt(Y0err^2 + MinfErr^2)
         r->T1err = Terr
-        r->OffError = Offseterr
+        r->OffError = MinfErr
         r->fit = fit
+      # New fields
+        r->Minf = Minf
+        r->Y0 = Y0
+        r->MinfErr = MinfErr
+        r->Y0err = Y0err
 
      elseif(fitType == "exp")
         (fit,E0,T,E0err,Terr) = t2fit(abscissa,real(E))
